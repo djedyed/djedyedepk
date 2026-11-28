@@ -97,8 +97,17 @@
     <section class="section" id="listen" aria-labelledby="listen-title">
       <p class="label">03 — Listen</p>
       <h2 id="listen-title">Hear the range.</h2>
+      <div class="triber" aria-labelledby="triber-title">
+        <div class="triber-head">
+          <p class="triber-kicker">TRIBER · his own mix player</p>
+          <h3 id="triber-title">Every mix, full length, on TRIBER.</h3>
+          <p class="triber-note" data-triber-count>Stream every mix in full, newest first, and share a link to any one of them.</p>
+        </div>
+        <a class="btn btn-primary" href="https://djedyed.github.io/triber/" target="_blank" rel="noopener">Hear every mix on TRIBER →</a>
+        <ol class="triber-list" data-triber-list aria-label="Newest mixes on TRIBER" hidden></ol>
+      </div>
       <div class="mixes" data-list="mixes"></div>
-      <p class="more"><a href="https://www.mixcloud.com/djedyed/" data-bind-href="mixcloud">All shows on Mixcloud →</a></p>
+      <p class="more"><a href="https://djedyed.github.io/triber/" target="_blank" rel="noopener">All mixes on TRIBER →</a><span aria-hidden="true"> · </span><a href="https://www.mixcloud.com/djedyed/" data-bind-href="mixcloud">All shows on Mixcloud →</a></p>
     </section>
 
     <section class="section" id="reviews" aria-labelledby="reviews-title">
@@ -173,5 +182,99 @@
     </div>
     <p class="fineprint">Source-tagged press kit · Content updated <span data-bind="generated_at">2026</span></p>
   </footer>
+<!-- ===== Read-aloud bar v1.0 (labelled "Read aloud" here, because "Listen" is the mixes section) ===== -->
+<style>
+  #ra-bar{--accent:var(--lime);--accent-on:#0A0A0A;--border:var(--line)}
+  #ra-bar{position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;gap:6px;align-items:center;
+    padding:6px 8px;border-radius:999px;font:500 14px/1 system-ui,-apple-system,sans-serif;
+    background:var(--panel,var(--surface,#1b1d22));color:var(--text,var(--ink,#f2f2f2));
+    border:1px solid var(--border,rgba(127,127,127,.35));box-shadow:0 4px 18px rgba(0,0,0,.25)}
+  #ra-bar button,#ra-bar select{font:inherit;color:inherit;background:transparent;border:1px solid transparent;
+    border-radius:999px;padding:6px 10px;cursor:pointer}
+  #ra-bar button:hover,#ra-bar button:focus-visible,#ra-bar select:focus-visible{border-color:var(--accent,#7bdc4b);outline:none}
+  #ra-play{background:var(--accent,#7bdc4b)!important;color:var(--accent-on,#0b0c0e)!important;font-weight:700}
+  #ra-bar .ra-more{display:none;gap:4px}
+  #ra-bar.open .ra-more{display:flex}
+  #ra-bar select{max-width:150px;background:var(--panel,var(--surface,#1b1d22))}
+  .ra-now{outline:2px solid var(--accent,#7bdc4b);outline-offset:3px;border-radius:4px;
+    background:color-mix(in srgb,var(--accent,#7bdc4b) 12%,transparent)}
+  @media print{#ra-bar{display:none}}
+</style>
+<div id="ra-bar" role="region" aria-label="Read aloud">
+  <button id="ra-play" aria-label="Read this page aloud (Alt+L)">🔊 Read aloud</button>
+  <button id="ra-stop" aria-label="Stop" hidden>■</button>
+  <span class="ra-more">
+    <select id="ra-rate" aria-label="Speed">
+      <option value=".8">0.8×</option><option value="1" selected>1×</option>
+      <option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option>
+    </select>
+    <select id="ra-voice" aria-label="Voice"></select>
+  </span>
+  <button id="ra-gear" aria-label="Speed and voice">⚙︎</button>
+</div>
+<script>
+(() => {
+  const S = window.speechSynthesis, bar = document.getElementById('ra-bar');
+  if (!S || !window.SpeechSynthesisUtterance) { bar.remove(); return; }
+  const $ = id => document.getElementById(id), play = $('ra-play'), stop = $('ra-stop');
+  const KEY = 'readaloud_v1';
+  let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {} };
+  if (prefs.rate) $('ra-rate').value = prefs.rate;
+  function loadVoices() {
+    const vs = S.getVoices().filter(v => /^en/i.test(v.lang));
+    const sel = $('ra-voice'); sel.innerHTML = '';
+    vs.sort((a, b) => (b.localService - a.localService) || a.name.localeCompare(b.name))
+      .forEach(v => sel.add(new Option(`${v.name} (${v.lang})`, v.name, false, v.name === prefs.voice)));
+  }
+  loadVoices(); S.onvoiceschanged = loadVoices;
+  let queue = [], idx = 0, state = 'idle';
+  const BLOCKS = 'h1,h2,h3,h4,h5,h6,p,li,blockquote,td,th,figcaption,dt,dd,summary';
+  function collect() {
+    const selText = String(window.getSelection() || '').trim();
+    if (selText) return selText.split(/\n\s*\n/).map(t => ({ text: t, el: null }));
+    const root = document.querySelector('main,article,[role=main]') || document.body;
+    return [...root.querySelectorAll(BLOCKS)]
+      .filter(el => !el.closest('#ra-bar,script,style,nav,footer,[aria-hidden=true],.no-read') &&
+                    !el.querySelector(BLOCKS) && el.offsetParent !== null)
+      .map(el => ({ text: el.innerText.replace(/https?:\/\/\S+/g, 'link').trim(), el }))
+      .filter(b => b.text);
+  }
+  function mark(el) {
+    document.querySelectorAll('.ra-now').forEach(n => n.classList.remove('ra-now'));
+    if (el) { el.classList.add('ra-now'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
+  function speakNext() {
+    if (idx >= queue.length) return reset();
+    const { text, el } = queue[idx], u = new SpeechSynthesisUtterance(text);
+    const v = S.getVoices().find(v => v.name === $('ra-voice').value); if (v) u.voice = v;
+    u.rate = +$('ra-rate').value; mark(el);
+    u.onend = () => { if (state === 'playing') { idx++; speakNext(); } };
+    u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') { idx++; speakNext(); } };
+    S.speak(u);
+  }
+  function ui() {
+    play.textContent = state === 'playing' ? '⏸ Pause' : state === 'paused' ? '▶ Resume' : '🔊 Read aloud';
+    stop.hidden = state === 'idle';
+  }
+  function reset() { S.cancel(); state = 'idle'; idx = 0; mark(null); ui(); }
+  function toggle() {
+    if (state === 'playing') { S.pause(); state = 'paused'; }
+    else if (state === 'paused') { S.resume(); state = 'playing'; }
+    else { S.cancel(); queue = collect(); idx = 0; state = 'playing'; speakNext(); }
+    ui();
+  }
+  play.onclick = toggle; stop.onclick = reset;
+  $('ra-gear').onclick = () => bar.classList.toggle('open');
+  $('ra-rate').onchange = e => { prefs.rate = e.target.value; save(); };
+  $('ra-voice').onchange = e => { prefs.voice = e.target.value; save(); };
+  addEventListener('keydown', e => {
+    if (e.altKey && e.code === 'KeyL') { e.preventDefault(); toggle(); }
+    else if (e.key === 'Escape' && state !== 'idle') reset();
+  });
+  addEventListener('beforeunload', () => S.cancel());
+})();
+</script>
+<!-- ===== /Read-aloud bar ===== -->
 </body>
 </html>

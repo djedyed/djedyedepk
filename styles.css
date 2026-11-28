@@ -181,6 +181,27 @@ h1 span { display: block; }
 }
 
 /* ---------- mixes ---------- */
+/* TRIBER: his own mix player, the first stop in Listen */
+.triber {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center;
+  border: 1.5px solid var(--lime); background: var(--panel); padding: clamp(18px, 3vw, 24px); margin-bottom: 16px;
+}
+.triber-kicker { margin: 0; font: 500 12px/1.2 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--lime); }
+.triber h3 { margin: 8px 0 0; font: 700 clamp(20px, 2.6vw, 26px)/1.2 var(--display); letter-spacing: -0.01em; text-wrap: balance; }
+.triber-note { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.triber-list {
+  grid-column: 1 / -1; list-style: none; margin: 4px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.triber-list[hidden] { display: none; }
+.triber-list li { display: inline-flex; align-items: baseline; gap: 8px; border: 1px solid var(--line); padding: 9px 12px; font-size: 14px; }
+.triber-list li span { font: 400 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.mix .on-triber { font: 500 13px/1.3 var(--mono); justify-self: start; }
+@media (max-width: 640px) {
+  .triber { grid-template-columns: 1fr; }
+  .triber .btn { justify-self: start; }
+}
+
 .mixes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 16px; }
 .mix { border: 1px solid var(--line); background: var(--panel); padding: 16px; display: grid; gap: 10px; }
 .mix h3 { margin: 0; font: 600 16px/1.3 var(--body); }

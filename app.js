@@ -7,6 +7,11 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 let supabase = null;
+
+// TRIBER is DJ Eddie Ed's own mix player, on the same Supabase project as this site.
+const TRIBER_URL = 'https://djedyed.github.io/triber/';
+const triberMixUrl = (id) => `${TRIBER_URL}?mix=${encodeURIComponent(id)}`;
+let triber = null; // TRIBER's mixes, newest first, once loaded
 async function getClient() {
   if (supabase) return supabase;
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm');
@@ -126,6 +131,7 @@ function render(data) {
   // mixes
   const mixes = links.filter((l) => l.kind === 'mix').sort((a, b) => a.sort_order - b.sort_order);
   $('[data-list="mixes"]').replaceChildren(...mixes.map(mixCard));
+  paintTriber();
 
   // reviews
   $('[data-list="reviews"]').replaceChildren(
@@ -142,7 +148,9 @@ function render(data) {
 
   // footer socials
   const social = links.filter((l) => l.kind === 'social' || l.kind === 'booking').sort((a, b) => a.sort_order - b.sort_order);
-  $('[data-list="social"]').replaceChildren(...social.map((l) => el('li', {}, link(l.label, l.url))));
+  const socialItems = social.map((l) => el('li', {}, link(l.label, l.url)));
+  if (!social.some((l) => /djedyed\.github\.io\/triber/.test(l.url))) socialItems.push(el('li', {}, link('TRIBER', TRIBER_URL)));
+  $('[data-list="social"]').replaceChildren(...socialItems);
 }
 
 // A label written as "Event: apollotheater.org listing" shows "Event:" as plain text and links the rest.
@@ -188,7 +196,7 @@ function highlightRow(h) {
 }
 
 function mixCard(m) {
-  const card = el('article', { class: 'mix' }, el('h3', { text: m.label }), m.note ? el('p', { text: m.note }) : null);
+  const card = el('article', { class: 'mix', 'data-title': m.label }, el('h3', { text: m.label }), m.note ? el('p', { text: m.note }) : null);
   const href = safeUrl(m.url);
   if (href && new URL(href).hostname.endsWith('mixcloud.com')) {
     const feed = encodeURIComponent(new URL(href).pathname);
@@ -202,6 +210,46 @@ function mixCard(m) {
     card.append(link('Listen →', href));
   }
   return card;
+}
+
+// ---------- TRIBER ----------
+// Mix titles are written differently in each place ("Africa Stand UP 17" vs "Africa Stand Up17"),
+// so compare words: same letters and digits, or every word of the TRIBER title (3+ words) appears.
+function words(s) {
+  return String(s || '').toLowerCase().replace(/([a-z])(\d)/g, '$1 $2').replace(/(\d)([a-z])/g, '$1 $2').match(/[a-z0-9]+/g) || [];
+}
+
+function sameMix(epkTitle, triberTitle) {
+  const a = words(epkTitle), b = words(triberTitle);
+  if (!a.length || !b.length) return false;
+  if (a.join('') === b.join('')) return true;
+  return b.length >= 3 && b.every((w) => a.includes(w));
+}
+
+async function loadTriber() {
+  try {
+    const sb = await getClient();
+    const { data, error } = await sb.from('mixes').select('id,title,genre,created_at').order('created_at', { ascending: false }).limit(60);
+    if (error) throw error;
+    triber = data || [];
+    paintTriber();
+  } catch (e) {
+    console.info('TRIBER mix list not available; the TRIBER link still works.', e?.message || e);
+  }
+}
+
+function paintTriber() {
+  if (!triber || !triber.length) return;
+  $('[data-triber-count]').textContent = `${triber.length} mixes and counting, newest first. Tap one to play it.`;
+  const list = $('[data-triber-list]');
+  list.replaceChildren(...triber.slice(0, 8).map((m) =>
+    el('li', {}, link(m.title, triberMixUrl(m.id)), m.genre ? el('span', { text: m.genre }) : null)));
+  list.hidden = false;
+  for (const card of $$('.mix[data-title]')) {
+    if ($('.on-triber', card)) continue;
+    const hit = triber.find((t) => sameMix(card.dataset.title, t.title));
+    if (hit) card.append(el('a', { class: 'on-triber', href: triberMixUrl(hit.id), target: '_blank', rel: 'noopener', text: 'Play it on TRIBER →' }));
+  }
 }
 
 async function loadStatic() {
@@ -230,6 +278,7 @@ async function loadLive() {
 }
 
 async function boot() {
+  const triberLoaded = loadTriber();
   try {
     render(await loadStatic());
   } catch (e) {
@@ -240,6 +289,7 @@ async function boot() {
   } catch (e) {
     console.info('Live content not available yet; showing the static press kit.', e?.message || e);
   }
+  await triberLoaded;
 }
 
 // ---------- booking inquiry ----------

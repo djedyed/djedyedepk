@@ -13,7 +13,12 @@ Live at **https://djedyed.github.io/djedyedepk/** once GitHub Pages is switched 
   - Each highlight links to the record that backs it up:
     - **Third-party record**: confirmed by an outside source (a venue listing or a platform such as Serato)
     - **Artist-published**: from DJ Eddie Ed's own public profiles and flyers
+- **TRIBER first in Listen:** a "Hear every mix on TRIBER" button (TRIBER is DJ Eddie Ed's own mix player, https://djedyed.github.io/triber/).
+  - The newest TRIBER mixes are listed, each a direct `?mix=` link, read live from the shared Supabase project.
+  - Any featured mix that is also on TRIBER gets a "Play it on TRIBER" link; titles are matched word by word.
+  - TRIBER is also in the footer links.
 - Mixcloud players for six featured mixes
+- A read-aloud bar (bottom right; Alt+L plays or pauses, Esc stops), using the browser's own voices
 - Client reviews, a tech rider, and a booking section with a Calendly link, a booking email (djedyed@gmail.com), a booking phone (+1 347 377 2968) and an inquiry form
 
 ## How it works
